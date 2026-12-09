@@ -1,7 +1,8 @@
 #pragma once
 
+#include <QMap>
 #include <QSemaphore>
-#include <QWindow>
+#include <QQuickWindow>
 
 #include <Limelight.h>
 #include <opus_multistream.h>
@@ -18,7 +19,7 @@ public:
     {
         int value = 0;
 
-        for (const int & v : *this) {
+        for (const int v : *this) {
             value |= v;
         }
 
@@ -96,13 +97,15 @@ class Session : public QObject
     friend class SdlInputHandler;
     friend class DeferredSessionCleanupTask;
     friend class AsyncConnectionStartThread;
-    friend class ExecThread;
 
 public:
     explicit Session(NvComputer* computer, NvApp& app, StreamingPreferences *preferences = nullptr);
     virtual ~Session();
 
-    Q_INVOKABLE void exec(QWindow* qtWindow);
+    Q_INVOKABLE bool initialize(QQuickWindow* qtWindow);
+    Q_INVOKABLE void start();
+    Q_INVOKABLE void interrupt();
+    Q_PROPERTY(QStringList launchWarnings MEMBER m_LaunchWarnings NOTIFY launchWarningsChanged);
 
     static
     void getDecoderInfo(SDL_Window* window,
@@ -121,7 +124,7 @@ public:
 
     void flushWindowEvents();
 
-    void setShouldExitAfterQuit();
+    void setShouldExit(bool quitHostApp = false);
 
 signals:
     void stageStarting(QString stage);
@@ -132,8 +135,6 @@ signals:
 
     void displayLaunchError(QString text);
 
-    void displayLaunchWarning(QString text);
-
     void quitStarting();
 
     void sessionFinished(int portTestResult);
@@ -141,10 +142,10 @@ signals:
     // Emitted after sessionFinished() when the session is ready to be destroyed
     void readyForDeletion();
 
-private:
-    void execInternal();
+    void launchWarningsChanged();
 
-    bool initialize();
+private:
+    void exec();
 
     bool startConnectionAsync();
 
@@ -162,7 +163,8 @@ private:
 
     int getAudioRendererCapabilities(int audioConfiguration);
 
-    void getWindowDimensions(int& x, int& y,
+    void getWindowDimensions(int desiredWidth, int desiredHeight, bool onlyPixelPerfect,
+                             int& x, int& y,
                              int& width, int& height);
 
     void toggleFullscreen();
@@ -184,6 +186,7 @@ private:
 
     static
     bool chooseDecoder(StreamingPreferences::VideoDecoderSelection vds,
+                       StreamingPreferences::RendererSelection renderer,
                        SDL_Window* window, int videoFormat, int width, int height,
                        int frameRate, bool enableVsync, bool enableFramePacing,
                        bool testOnly,
@@ -197,9 +200,6 @@ private:
 
     static
     void clConnectionTerminated(int errorCode);
-
-    static
-    void clLogMessage(const char* format, ...);
 
     static
     void clRumble(unsigned short controllerNumber, unsigned short lowFreqMotor, unsigned short highFreqMotor);
@@ -253,17 +253,15 @@ private:
     SDL_Window* m_Window;
     IVideoDecoder* m_VideoDecoder;
     SDL_mutex* m_DecoderLock;
-    bool m_AudioDisabled;
     bool m_AudioMuted;
     Uint32 m_FullScreenFlag;
-    QWindow* m_QtWindow;
-    bool m_ThreadedExec;
+    QQuickWindow* m_QtWindow;
     bool m_UnexpectedTermination;
     SdlInputHandler* m_InputHandler;
     int m_MouseEmulationRefCount;
     int m_FlushingWindowEventsRef;
-    QList<QString> m_LaunchWarnings;
-    bool m_ShouldExitAfterQuit;
+    QStringList m_LaunchWarnings;
+    bool m_ShouldExit;
 
     bool m_AsyncConnectionSuccess;
     int m_PortTestResults;

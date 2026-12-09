@@ -3,8 +3,9 @@
 #include "backend/computerseeker.h"
 #include "streaming/session.h"
 
-#include <QCoreApplication>
 #include <QTimer>
+
+#include <utility>
 
 #define COMPUTER_SEEK_TIMEOUT 30000
 #define APP_SEEK_TIMEOUT 10000
@@ -162,7 +163,7 @@ public:
 
     QString getCurrentAppName() const
     {
-        for (const NvApp& app : m_Computer->appList) {
+        for (const NvApp& app : std::as_const(m_Computer->appList)) {
             if (m_Computer->currentGameId == app.id) {
                 return app.name;
             }
